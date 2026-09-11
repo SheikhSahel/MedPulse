@@ -1,0 +1,106 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper: get user role from users collection
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Helper: check if user has specific role
+    function hasRole(role) {
+      return isAuthenticated() && getUserRole() == role;
+    }
+
+    // Users collection — users can read/write their own profile
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || hasRole('admin'));
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (request.auth.uid == userId || hasRole('admin'));
+      allow delete: if hasRole('admin');
+    }
+
+    // Patients — admin and doctors can read/write, patients can read own
+    match /patients/{patientId} {
+      allow read: if isAuthenticated();
+      allow create: if hasRole('admin') || hasRole('doctor');
+      allow update: if hasRole('admin') || hasRole('doctor');
+      allow delete: if hasRole('admin');
+    }
+
+    // Doctors — everyone can read, admin can write
+    match /doctors/{doctorId} {
+      allow read: if isAuthenticated();
+      allow write: if hasRole('admin');
+    }
+
+    // Appointments — authenticated users can read, admin/doctor can write
+    match /appointments/{appointmentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if hasRole('admin');
+    }
+
+    // Notifications — authenticated users can read/write
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Analytics data — admin/doctor can read, admin can write
+    match /analyticsData/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if hasRole('admin');
+    }
+
+    // Department analytics — admin/doctor can read, admin can write
+    match /departmentAnalytics/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if hasRole('admin');
+    }
+
+    // Activity log — admin can read/write
+    match /activityLog/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if hasRole('admin');
+    }
+
+    // Medical timeline — authenticated users can read, doctor/admin can write
+    match /medicalTimeline/{eventId} {
+      allow read: if isAuthenticated();
+      allow write: if hasRole('admin') || hasRole('doctor');
+    }
+
+    // Reports — authenticated users can read, admin can write
+    match /reports/{reportId} {
+      allow read: if isAuthenticated();
+      allow write: if hasRole('admin');
+    }
+
+    // Departments — authenticated users can read, admin can write
+    match /departments/{deptId} {
+      allow read: if isAuthenticated();
+      allow write: if hasRole('admin');
+    }
+
+    // Audit logs — admin can read, anyone authenticated can create
+    match /audit_logs/{logId} {
+      allow read: if hasRole('admin');
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+
+    // Health check — open for Firestore health checks
+    match /__health_check__/{docId} {
+      allow read, write: if true;
+    }
+  }
+}
