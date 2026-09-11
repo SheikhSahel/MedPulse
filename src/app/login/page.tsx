@@ -20,7 +20,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { useAuth } from '@/providers/AuthProvider';
-import { auth } from '@/lib/firebase';
+import { auth as getAuth } from '@/lib/firebase';
 import { useAppStore } from '@/store/appStore';
 import { useI18n } from '@/lib/i18n';
 import type { UserRole } from '@/types';
@@ -85,7 +85,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await sendPasswordResetEmail(auth, email);
+      await sendPasswordResetEmail(getAuth()!, email);
       setResetSent(true);
     } catch (err: any) {
       const code = err?.code || '';

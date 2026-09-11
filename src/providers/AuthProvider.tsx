@@ -7,7 +7,7 @@ import {
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { auth, FIRESTORE_ENABLED, getDb } from '@/lib/firebase';
+import { auth as getAuth, FIRESTORE_ENABLED, getDb } from '@/lib/firebase';
 import { audit } from '@/lib/audit-log';
 import type { UserRole } from '@/types';
 
@@ -43,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     mountedRef.current = true;
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(getAuth()!, async (firebaseUser) => {
       if (!mountedRef.current) return;
 
       if (firebaseUser) {
@@ -101,14 +101,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const cred = await signInWithEmailAndPassword(auth, email, password);
+    const cred = await signInWithEmailAndPassword(getAuth()!, email, password);
     // Audit log sign-in
     const name = cred.user.displayName || cred.user.email || 'User';
     audit.signIn(cred.user.uid, name, 'admin');
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName: string, role: UserRole) => {
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    const cred = await createUserWithEmailAndPassword(getAuth()!, email, password);
 
     // Optionally save to Firestore (non-blocking, only if enabled)
     if (FIRESTORE_ENABLED) {
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await firebaseSignOut(auth);
+    await firebaseSignOut(getAuth()!);
     setUser(null);
   }, []);
 
