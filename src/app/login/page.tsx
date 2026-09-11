@@ -85,7 +85,9 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await sendPasswordResetEmail(getAuth()!, email);
+      const authInstance = getAuth();
+      if (!authInstance) throw new Error('Firebase not configured');
+      await sendPasswordResetEmail(authInstance, email);
       setResetSent(true);
     } catch (err: any) {
       const code = err?.code || '';

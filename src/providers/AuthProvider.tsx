@@ -7,7 +7,7 @@ import {
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { auth as getAuth, FIRESTORE_ENABLED, getDb } from '@/lib/firebase';
+import { auth as getAuth, FIRESTORE_ENABLED, getDb, isFirebaseReady } from '@/lib/firebase';
 import { audit } from '@/lib/audit-log';
 import type { UserRole } from '@/types';
 
@@ -42,12 +42,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true;
+    const authInstance = getAuth();
 
-    const unsubscribe = onAuthStateChanged(getAuth()!, async (firebaseUser) => {
+    // If Firebase isn't configured, skip auth — app still works with mock data
+    if (!authInstance) {
+      if (mountedRef.current) setLoading(false);
+      return () => { mountedRef.current = false; };
+    }
+
+    const unsubscribe = onAuthStateChanged(authInstance, async (firebaseUser) => {
       if (!mountedRef.current) return;
 
       if (firebaseUser) {
-        // Set user from auth data — no Firestore needed
         const authUser: AuthUser = {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
@@ -101,16 +107,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const cred = await signInWithEmailAndPassword(getAuth()!, email, password);
-    // Audit log sign-in
+    const authInstance = getAuth();
+    if (!authInstance) throw new Error('Firebase not configured');
+    const cred = await signInWithEmailAndPassword(authInstance, email, password);
     const name = cred.user.displayName || cred.user.email || 'User';
     audit.signIn(cred.user.uid, name, 'admin');
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName: string, role: UserRole) => {
-    const cred = await createUserWithEmailAndPassword(getAuth()!, email, password);
+    const authInstance = getAuth();
+    if (!authInstance) throw new Error('Firebase not configured');
+    const cred = await createUserWithEmailAndPassword(authInstance, email, password);
 
-    // Optionally save to Firestore (non-blocking, only if enabled)
     if (FIRESTORE_ENABLED) {
       try {
         const { setDoc, doc } = await import('firebase/firestore');
@@ -130,7 +138,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await firebaseSignOut(getAuth()!);
+    const authInstance = getAuth();
+    if (!authInstance) { setUser(null); return; }
+    await firebaseSignOut(authInstance);
     setUser(null);
   }, []);
 

@@ -46,6 +46,10 @@ export function getAuthInstance(): Auth | null {
 
 export { getAuthInstance as auth };
 
+export function isFirebaseReady(): boolean {
+  return getApp() !== null;
+}
+
 export const FIRESTORE_ENABLED = true;
 
 export function getDb(): Firestore | null {
